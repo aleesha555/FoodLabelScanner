@@ -1,5 +1,9 @@
 package uk.ac.tees.mad.s3616168
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -46,17 +52,45 @@ fun SplashScreen(onFinished: () -> Unit) {
 @Composable
 fun ScanScreen(onLookup: (String) -> Unit, onHistory: () -> Unit) {
     var barcode by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> hasCameraPermission = granted }
+
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text("Scan a product", style = MaterialTheme.typography.headlineMedium)
+
+        if (hasCameraPermission) {
+            BarcodeScannerView(
+                onBarcodeDetected = onLookup,
+                modifier = Modifier.fillMaxWidth().height(260.dp)
+            )
+            Text("Point the camera at a product barcode.")
+        } else {
+            Text("Camera permission is needed to scan barcodes. You can also type the barcode below.")
+            Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
+                Text("Allow camera")
+            }
+        }
+
         OutlinedTextField(
             value = barcode,
             onValueChange = { input ->
                 if (input.length <= 14 && input.all { it.isDigit() }) barcode = input
             },
-            label = { Text("Barcode") },
+            label = { Text("Or type the barcode") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true
         )
