@@ -5,7 +5,11 @@ plugins {
 
 android {
     namespace = "uk.ac.tees.mad.s3616168"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
 
     defaultConfig {

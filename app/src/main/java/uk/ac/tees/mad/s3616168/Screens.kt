@@ -133,3 +133,12 @@ fun NutritionRow(label: String, value: Double?, unit: String) {
         Text(if (value == null) "-" else String.format(Locale.UK, "%.1f %s", value, unit))
     }
 }
+
+@Composable
+fun HistoryScreen(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("History", style = MaterialTheme.typography.headlineMedium)
+        Text("Your scanned products will appear here.")
+        Button(onClick = onBack) { Text("Back") }
+    }
+}
