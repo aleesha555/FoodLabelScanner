@@ -27,7 +27,10 @@ fun AppNavigation() {
             )
         }
         composable("history") {
-            HistoryScreen(onBack = { navController.popBackStack() })
+            HistoryScreen(
+                onBack = { navController.popBackStack() },
+                onOpen = { barcode -> navController.navigate("detail/$barcode") }
+            )
         }
     }
 }
