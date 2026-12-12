@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -23,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -120,7 +125,15 @@ fun DetailScreen(
         Text("Barcode: $barcode")
 
         when (val s = viewModel.state) {
-            is DetailState.Success -> ProductInfo(s.product)
+            is DetailState.Success -> {
+                if (s.fromCache) {
+                    Text(
+                        "You are offline. Showing the saved copy of this product.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                ProductInfo(s.product)
+            }
             DetailState.Loading -> Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -187,10 +200,50 @@ fun NutritionRow(label: String, value: Double?, unit: String) {
 }
 
 @Composable
-fun HistoryScreen(onBack: () -> Unit) {
+fun HistoryScreen(
+    onBack: () -> Unit,
+    onOpen: (String) -> Unit,
+    viewModel: HistoryViewModel = viewModel()
+) {
+    val items by viewModel.items.collectAsState()
+
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("History", style = MaterialTheme.typography.headlineMedium)
-        Text("Your scanned products will appear here.")
-        Button(onClick = onBack) { Text("Back") }
+
+        val list = items
+        when {
+            list == null -> CircularProgressIndicator()
+            list.isEmpty() -> Text("Your scanned products will appear here.")
+            else -> LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(list, key = { it.barcode }) { item ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onOpen(item.barcode) },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AsyncImage(
+                            model = item.imageUrl,
+                            contentDescription = item.name,
+                            modifier = Modifier.size(56.dp)
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(item.name ?: "Unnamed product", style = MaterialTheme.typography.titleMedium)
+                            Text(item.brands ?: item.barcode, style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = { viewModel.delete(item.barcode) }) { Text("Delete") }
+                    }
+                }
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = onBack) { Text("Back") }
+            if (!list.isNullOrEmpty()) {
+                TextButton(onClick = { viewModel.clearAll() }) { Text("Clear all") }
+            }
+        }
     }
 }
